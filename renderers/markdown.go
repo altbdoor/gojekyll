@@ -4,19 +4,48 @@ import (
 	"bytes"
 	"regexp"
 
+	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/gohugoio/hugo-goldmark-extensions/passthrough"
 	"github.com/osteele/gojekyll/utils"
 	"github.com/yuin/goldmark"
+	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer/html"
+	"github.com/yuin/goldmark/util"
 )
 
 // createGoldmarkConverter creates a Goldmark markdown converter configured
 // to match Jekyll/kramdown behavior as closely as possible
 func createGoldmarkConverter() goldmark.Markdown {
+	// custom wrapper for code blocks
+	var customWrapperRenderer highlighting.WrapperRenderer
+	customWrapperRenderer = func(buf util.BufWriter, context highlighting.CodeBlockContext, entering bool) {
+		if entering {
+			buf.WriteString(`<div class="highlight">`)
+
+			if !context.Highlighted() {
+				buf.WriteString(`<pre><code>`)
+			}
+
+			return
+		}
+
+		if !context.Highlighted() {
+			buf.WriteString(`</code></pre>`)
+		}
+		buf.WriteString(`</div>`)
+	}
+
 	return goldmark.New(
 		goldmark.WithExtensions(
+			highlighting.NewHighlighting(
+				highlighting.WithFormatOptions(
+					chromahtml.WithClasses(true),
+					chromahtml.WithLineNumbers(false),
+				),
+				highlighting.WithWrapperRenderer(customWrapperRenderer),
+			),
 			extension.GFM,            // GitHub Flavored Markdown (includes tables, strikethrough, autolinks)
 			extension.Footnote,       // Footnotes support
 			extension.DefinitionList, // Definition lists

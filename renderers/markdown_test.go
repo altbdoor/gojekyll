@@ -1,6 +1,7 @@
 package renderers
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -124,6 +125,25 @@ func TestRenderMarkdownVoidElements(t *testing.T) {
 	// markdown="0" with void elements should also not error
 	result = mustMarkdownString("\n<div markdown=\"0\">\n<br>\n<br>\ntext\n</div>\n")
 	require.Contains(t, result, "text")
+}
+
+func TestRenderMarkdownCodeBlockWrapper(t *testing.T) {
+	t.Run("highlighted", func(t *testing.T) {
+		result := mustMarkdownString("```go\nfmt.Println(\"hi\")\n```\n")
+		require.True(t, strings.HasPrefix(result, `<div class="highlight"><pre`), result)
+		require.Contains(t, result, `<span class="`)
+		require.Contains(t, result, `</code></pre></div>`)
+	})
+
+	t.Run("no language", func(t *testing.T) {
+		result := mustMarkdownString("```\nplain text\n```\n")
+		require.Equal(t, "<div class=\"highlight\"><pre><code>plain text\n</code></pre></div>", result)
+	})
+
+	t.Run("unknown language", func(t *testing.T) {
+		result := mustMarkdownString("```notalanguage\nplain text\n```\n")
+		require.Equal(t, "<div class=\"highlight\"><pre><code>plain text\n</code></pre></div>", result)
+	})
 }
 
 func mustMarkdownString(md string) string {
