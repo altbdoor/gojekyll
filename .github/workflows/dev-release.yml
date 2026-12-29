@@ -1,0 +1,87 @@
+name: Build and release personal dev binary
+
+on:
+  push:
+    branches: [dev]
+    tags: ["v*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Dart Sass
+        run: |
+          wget -qO- https://github.com/sass/dart-sass/releases/download/1.80.7/dart-sass-1.80.7-linux-x64.tar.gz | tar -xz
+          echo "$GITHUB_WORKSPACE/dart-sass" >> "$GITHUB_PATH"
+
+      - run: go test ./...
+
+      - run: |
+          version="${GITHUB_SHA::7}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="$GITHUB_REF_NAME"
+          fi
+
+          package="github.com/osteele/gojekyll"
+          build_date="$(date -u +'%Y-%m-%dT%H:%M:%S%z')"
+          ldflags="-s -w -X ${package}/version.Version=${version} -X ${package}/version.BuildDate=${build_date}"
+
+          echo "Version: ${version}"
+          echo "Build date: ${build_date}"
+
+          targets=(
+            "linux/amd64"
+            "darwin/arm64"
+            "windows/amd64"
+          )
+
+          for target in "${targets[@]}"; do
+            IFS=/ read -r goos goarch <<< "$target"
+
+            extension=""
+            if [ "$goos" = "windows" ]; then
+              extension=".exe"
+            fi
+
+            binary="gojekyll${extension}"
+            echo "Building ${goos} ${goarch} as ${binary}..."
+
+            GOOS="$goos" GOARCH="$goarch" \
+              go build -ldflags "$ldflags" -o "$binary" .
+
+            archive="gojekyll-${goos}-${goarch}.tgz"
+            tar czf "$archive" "$binary"
+          done
+
+          ls -lh gojekyll-*.tgz
+        env:
+          CGO_ENABLED: 0
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gojekyll-binaries
+          path: gojekyll-*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            gojekyll-*.tgz \
+            --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
