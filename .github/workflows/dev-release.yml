@@ -15,6 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-slim
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -28,12 +29,14 @@ jobs:
           wget -qO- https://github.com/sass/dart-sass/releases/download/1.80.7/dart-sass-1.80.7-linux-x64.tar.gz | tar -xz
           echo "$GITHUB_WORKSPACE/dart-sass" >> "$GITHUB_PATH"
 
-      - run: go test ./...
+      - name: Run tests
+        run: go test ./...
 
-      - run: |
-          version="${GITHUB_SHA::7}"
+      - name: Build binaries
+        run: |
+          version="dev-${GITHUB_SHA::7}"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            version="$GITHUB_REF_NAME"
+            version="dev-$GITHUB_REF_NAME"
           fi
 
           package="github.com/osteele/gojekyll"
@@ -58,10 +61,14 @@ jobs:
             fi
 
             binary="gojekyll${extension}"
-            echo "Building ${goos} ${goarch} as ${binary}..."
+            echo -n "Building ${goos} ${goarch} as ${binary}... "
 
+            build_start=$SECONDS
             GOOS="$goos" GOARCH="$goarch" \
               go build -ldflags "$ldflags" -o "$binary" .
+
+            build_seconds=$((SECONDS - build_start))
+            echo "took ${build_seconds}s"
 
             archive="gojekyll-${goos}-${goarch}.tgz"
             tar czf "$archive" "$binary"
@@ -71,14 +78,16 @@ jobs:
         env:
           CGO_ENABLED: 0
 
-      - uses: actions/upload-artifact@v7
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
         with:
-          name: gojekyll-binaries
+          archive: false
           path: gojekyll-*.tgz
           if-no-files-found: error
           retention-days: 7
 
-      - if: startsWith(github.ref, 'refs/tags/')
+      - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           gh release create "$GITHUB_REF_NAME" \
             gojekyll-*.tgz \
