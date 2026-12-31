@@ -44,7 +44,7 @@ var filterTests = []struct{ in, expected string }{
 	// strings
 	{`{{ "/assets/style.css" | relative_url }}`, "/my-baseurl/assets/style.css"},
 	{`{{ "/assets/style.css" | absolute_url }}`, "http://example.com/my-baseurl/assets/style.css"},
-	{`{{ "Markdown with _emphasis_ and *bold*." | markdownify }}`, "<p>Markdown with <em>emphasis</em> and <em>bold</em>.</p>"},
+	{`{{ "Markdown with _emphasis_ and *bold*." | markdownify }}`, "Markdown with _emphasis_ and *bold*."},
 	{`{{ obj | jsonify }}`, `{"a":[1,2,3,4]}`},
 	{`{{ site.pages | map: "name" | join }}`, "a b c d"},
 	{`{{ site.pages | filter: "weight" | map: "name" | join }}`, "a c d"},

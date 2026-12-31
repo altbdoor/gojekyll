@@ -14,7 +14,6 @@ import (
 	"time"
 
 	sass "github.com/bep/godartsass/v2"
-	blackfriday "github.com/danog/blackfriday/v2"
 	"github.com/osteele/gojekyll/config"
 	"github.com/osteele/gojekyll/internal/sasserrors"
 	"github.com/osteele/gojekyll/utils"
@@ -89,7 +88,10 @@ func AddJekyllFilters(e *liquid.Engine, c *config.Config) {
 		return c.BaseURL + s
 	})
 	e.RegisterFilter("jsonify", json.Marshal)
-	e.RegisterFilter("markdownify", blackfriday.Run)
+	e.RegisterFilter("markdownify", func(s string) string {
+		// replaced with the configured markdown renderer in renderers.go
+		return s
+	})
 	e.RegisterFilter("normalize_whitespace", func(s string) string {
 		// s = strings.Replace(s, "n", "N", -1)
 		wsPattern := regexp.MustCompile(`(?s:[\s\n]+)`)

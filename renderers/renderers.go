@@ -213,6 +213,12 @@ func (p *Manager) makeLiquidEngine() *liquid.Engine {
 	engine.EnableJekyllExtensions()
 	p.registerJekyllAssignTag(engine)
 	filters.AddJekyllFilters(engine, &p.cfg)
+
+	// override markdownify and use same markdown renderer
+	engine.RegisterFilter("markdownify", func(s string) ([]byte, error) {
+		return _renderMarkdown([]byte(s))
+	})
+
 	tags.AddJekyllTags(engine, &p.cfg, dirs, p.RelativeFilenameToURL)
 	return engine
 }
